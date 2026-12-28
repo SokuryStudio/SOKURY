@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOKURY</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1&family=Roboto:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fffaeb;
+    --line: rgba(0, 0, 0, 0.3);
+    --ink: #1e1e1e;
+    --menu: #303030;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: #000; font-family: Roboto, sans-serif; }
+
+  /* Figma 1440px 프레임 기준. --u = 디자인의 1px (화면 너비에 비례) */
+  .page { container-type: inline-size; }
+  .page > * { --u: calc(100cqw / 1440); }
+
+  button { border: 0; background: transparent; color: inherit; font-family: inherit; cursor: pointer; }
+
+  /* ── GNB ── */
+  .gnb {
+    display: grid;
+    /* 로고 | HEATMAP | GRID | LIST | 계정 (사이의 1fr은 Figma의 1px 간격) */
+    grid-template-columns: 424fr 200fr 1fr 200fr 1fr 200fr 1fr 413fr;
+    height: calc(140 * var(--u));
+    border-bottom: 1px solid var(--line);
+  }
+  .gnb > * { grid-row: 1; height: calc(140 * var(--u)); }
+  .logo {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+    justify-self: start;
+    padding-left: calc(40 * var(--u));
+    font-size: calc(32 * var(--u));
+    font-weight: 600;
+    color: inherit;
+    text-decoration: none;
+  }
+  .tab {
+    position: relative;
+    isolation: isolate;
+    border: 1px solid var(--line);
+    font-size: calc(15 * var(--u));
+    font-weight: 500;
+    transition: color 0.45s;
+  }
+  .tab:nth-of-type(1) { grid-column: 2; }
+  .tab:nth-of-type(2) { grid-column: 4; }
+  .tab:nth-of-type(3) { grid-column: 6; }
+  /* 검은 배경: 아래에서 위로 차오르고, 커서를 떼면 내려감. 현재 화면은 계속 검정 */
+  .tab::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--ink);
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform 0.45s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .tab:hover::before,
+  .tab:focus-visible::before,
+  .tab[aria-current="page"]::before { transform: scaleY(1); }
+  .tab:hover,
+  .tab:focus-visible,
+  .tab[aria-current="page"] { color: var(--bg); }
+  .account { grid-column: 8; font-size: calc(15 * var(--u)); color: #999; }
+
+  /* ── 필터 줄 ── */
+  .filters {
+    position: relative;
+    z-index: 1;
+    height: calc(80 * var(--u));
+    border-bottom: 1px solid var(--line);
+    font-family: "Gothic A1", sans-serif;
+  }
+  .filter {
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(26 * var(--u));
+    width: calc(120 * var(--u));
+    height: calc(40 * var(--u));
+  }
+  .menu {
+    position: relative;
+    isolation: isolate;
+    height: calc(160 * var(--u));
+    pointer-events: none;
+  }
+  .menu::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--menu);
+    transform: scaleY(0);
+    transform-origin: top;
+    transition: transform 0.4s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .item {
+    position: relative;
+    top: calc(-4 * var(--u)); /* 글자 윗선을 Figma의 y=173에 맞춤 */
+    display: block;
+    width: 100%;
+    height: calc(40 * var(--u));
+    padding-left: calc(4 * var(--u));
+    text-align: left;
+    font-size: calc(20 * var(--u));
+    color: var(--bg);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s, visibility 0.2s, color 0.3s;
+  }
+  /* 접힌 상태: 선택된 항목(맨 위)만 글자로 보임 */
+  .item:first-child { color: var(--ink); opacity: 1; visibility: visible; pointer-events: auto; }
+
+  .filter:not(.closed):hover .menu,
+  .filter:has(:focus-visible) .menu { pointer-events: auto; }
+  .filter:not(.closed):hover .menu::before,
+  .filter:has(:focus-visible) .menu::before { transform: scaleY(1); }
+  .filter:not(.closed):hover .item,
+  .filter:has(:focus-visible) .item { color: var(--bg); opacity: 1; visibility: visible; }
+
+  /* ── 콘텐츠 영역 ── */
+  main { padding: calc(20 * var(--u)) calc(50 * var(--u)) calc(50 * var(--u)); }
+  #view { position: relative; height: calc(872 * var(--u)); }
+  #view.placeholder { background: #d8d8d8; }
+
+  /* ── 히트맵 ── */
+  .map { position: absolute; inset: 0; }
+  .sector-name {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--u));
+    overflow: hidden;
+    white-space: nowrap;
+    color: var(--ink);
+    font: 600 max(11px, calc(14 * var(--u))) Roboto, sans-serif;
+    padding-left: calc(4 * var(--u));
+  }
+  .sector-name:hover, .sector-name:focus-visible { background: var(--ink); color: var(--bg); }
+  .chevron {
+    width: 0.5em;
+    height: 0.5em;
+    flex: none;
+    border-top: 2px solid;
+    border-right: 2px solid;
+    transform: rotate(45deg);
+  }
+  .chevron.back { transform: rotate(-135deg); margin-left: 0.2em; }
+  .tile {
+    position: absolute;
+    border: 0;
+    padding: 0;
+    background: center / cover no-repeat;
+    cursor: default;
+  }
+  .tile:hover, .tile:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  /* ── 장르 앨범 목록 ── */
+  #genre-list {
+    position: fixed;
+    z-index: 4;
+    width: 320px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+    padding: 6px 0;
+    background: var(--menu);
+    color: var(--bg);
+    animation: unfold 0.3s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  @keyframes unfold { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+  #genre-list li {
+    display: grid;
+    grid-template-columns: 22px 36px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  #genre-list img { width: 36px; height: 36px; }
+  #genre-list b, #genre-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #genre-list b { font-weight: 500; }
+  #genre-list small { font-size: 11px; opacity: 0.65; }
+  #genre-list div { min-width: 0; }
+  @media (prefers-reduced-motion: reduce) { #genre-list { animation: none; } }
+
+  #tooltip {
+    position: fixed;
+    z-index: 5;
+    pointer-events: none;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-line;
+  }
+
+  /* ── 계정 연동 팝업 ── */
+  dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(420px, calc(100vw - 32px));
+    padding: 48px 32px 32px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: #000;
+    text-align: center;
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+  dialog h2 { font-size: 24px; font-weight: 600; margin-bottom: 32px; }
+  dialog button { font-size: 15px; }
+  dialog .spotify { width: 100%; padding: 16px; border: 1px solid var(--line); }
+  dialog .error { margin-top: 12px; font-size: 13px; color: #a8231f; }
+  dialog .error:empty { display: none; }
+  dialog .spotify:disabled { cursor: default; color: #999; }
+  dialog .close { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="gnb">
+    <a class="logo" href="#">SOKURY</a>
+    <button type="button" class="tab" data-view="heatmap">HEATMAP</button>
+    <button type="button" class="tab" data-view="grid">GRID</button>
+    <button type="button" class="tab" data-view="list">LIST</button>
+    <button type="button" class="account">No Account Connected</button>
+  </header>
+
+  <nav class="filters" aria-label="보기 설정">
+    <div class="filter" data-key="period" style="--x:50">
+      <div class="menu">
+        <button type="button" class="item" data-value="YEAR">YEAR</button>
+        <button type="button" class="item" data-value="MONTH">MONTH</button>
+        <button type="button" class="item" data-value="WEEK">WEEK</button>
+      </div>
+    </div>
+    <div class="filter" data-key="group" style="--x:300">
+      <div class="menu">
+        <button type="button" class="item" data-value="SECTOR">SECTOR</button>
+        <button type="button" class="item" data-value="NO GROUP">NO GROUP</button>
+      </div>
+    </div>
+    <div class="filter" data-key="target" style="--x:550">
+      <div class="menu">
+        <button type="button" class="item" data-value="ALBUMS">ALBUMS</button>
+        <button type="button" class="item" data-value="ARTISTS">ARTISTS</button>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <section id="view">
+      <div class="map"></div>
+    </section>
+  </main>
+
+  <div id="tooltip" hidden></div>
+  <ul id="genre-list" hidden></ul>
+
+  <dialog id="connect-dialog" aria-labelledby="connect-title">
+    <button type="button" class="close" aria-label="닫기">✕</button>
+    <h2 id="connect-title">계정 연동</h2>
+    <button type="button" class="spotify" disabled>Spotify 연결</button>
+    <p class="error" role="alert"></p>
+  </dialog>
+</div>
+<script>
+  const DEFAULTS = { view: 'heatmap', period: 'YEAR', group: 'SECTOR', target: 'ALBUMS', focus: null };
+  const state = { ...DEFAULTS };
+  const $ = (q) => document.querySelector(q);
+  const dialog = $('#connect-dialog');
+  const filters = [...document.querySelectorAll('.filter')].map((el) => ({
+    el,
+    menu: el.querySelector('.menu'),
+    items: [...el.querySelectorAll('.item')],
+  }));
+
+  // ── 가상 데이터: [앨범, 아티스트, 장르, 연간 재생, 연간 증감%] ──
+  const ALBUMS = [
+    ['Paper Moon', 'LUMEN', 'K-POP', 412, 34], ['Second Bloom', 'LUMEN', 'K-POP', 188, -12],
+    ['Neon Orchard', 'VELA', 'K-POP', 265, 8], ['Sugar Static', 'MINT HOUR', 'K-POP', 154, 2],
+    ['Glass Summer', 'DAYFOLD', 'K-POP', 97, -27], ['Ribbon', 'VELA', 'K-POP', 61, 16],
+    ['Concrete Lullaby', 'K. RIVER', 'HIP-HOP', 331, 41], ['Night Shift Tapes', 'oddmarlow', 'HIP-HOP', 207, -8],
+    ['Basement Sun', 'K. RIVER', 'HIP-HOP', 118, -31], ['Loose Change', 'TOFU GANG', 'HIP-HOP', 86, 11],
+    ['48 Bars', 'saint dune', 'HIP-HOP', 54, 0],
+    ['Velvet Hours', 'Noa Vale', 'R&B', 296, 22], ['Slow Tide', 'Haru Park', 'R&B', 173, -4],
+    ['Amber Room', 'Noa Vale', 'R&B', 109, -19], ['Afterglow Letters', 'MILO JUNE', 'R&B', 72, 27],
+    ['Static Harbor', 'The Pale Kites', 'INDIE ROCK', 244, -23], ['Wide Open Field', 'Cinder & Co', 'INDIE ROCK', 139, 6],
+    ['Kitchen Radio', 'The Pale Kites', 'INDIE ROCK', 91, 13], ['Postcards', 'fernweh club', 'INDIE ROCK', 48, -2],
+    ['Signal Bloom', 'AXON', 'ELECTRONIC', 197, 52], ['Low Orbit', 'mira.wav', 'ELECTRONIC', 124, -15],
+    ['Pulse Garden', 'AXON', 'ELECTRONIC', 77, 3],
+    ['Blue Ledger', 'Elias Trio', 'JAZZ', 105, 9], ['Rain on Fifth', 'June Okada', 'JAZZ', 68, -6],
+  ];
+  // MONTH / WEEK는 연간 값을 줄이고 앨범마다 다르게 흔들어 만든 값
+  const PERIODS = { YEAR: [1, 0, '지난해'], MONTH: [0.11, 17, '지난달'], WEEK: [0.03, 31, '지난주'] };
+  const W = 1340, H = 872, HEAD = 26;
+  // 임시 커버: 실제 연동 후에는 스트리밍 플랫폼의 앨범 커버 URL로 교체
+  const COVERS = ALBUMS.map((_, i) => {
+    const hue = (i * 137) % 360;
+    const a = `hsl(${hue} 55% 32%)`;
+    const b = `hsl(${(hue + 40) % 360} 70% 62%)`;
+    const c = `hsl(${(hue + 190) % 360} 65% 78%)`;
+    const art = [
+      `<circle cx="50" cy="50" r="30" fill="${b}"/><circle cx="50" cy="50" r="11" fill="${c}"/>`,
+      `<path d="M0 100L50 22L100 100Z" fill="${b}"/><circle cx="68" cy="30" r="12" fill="${c}"/>`,
+      `<rect x="20" y="20" width="60" height="60" fill="${b}" transform="rotate(${15 + (i % 5) * 9} 50 50)"/><rect x="38" y="38" width="24" height="24" fill="${c}"/>`,
+      `<path d="M0 62Q25 38 50 62T100 62V100H0Z" fill="${b}"/><circle cx="50" cy="34" r="17" fill="${c}"/>`,
+      `<circle cx="36" cy="50" r="26" fill="${b}"/><circle cx="64" cy="50" r="26" fill="${c}" fill-opacity=".75"/>`,
+      `<path d="M50 14L86 50L50 86L14 50Z" fill="${b}"/><path d="M50 32L68 50L50 68L32 50Z" fill="${c}"/>`,
+    ][i % 6];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="600" height="600"><rect width="100" height="100" fill="${a}"/>${art}</svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  });
+  let live = null; // 연결된 계정의 실제 데이터
+  const signed = (c) => (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(c) + '%';
+
+  function rows() {
+    const [scale, seed] = PERIODS[state.period];
+    // 계정이 연결되면 실제 데이터, 아니면 가상 데이터
+    let list = live ? live[state.period] : ALBUMS.map(([album, artist, genre, plays, change], i) => {
+      const n = seed ? ((i + 1) * seed) % 23 : 11;
+      return {
+        name: album, artist, genre, cover: COVERS[i],
+        plays: Math.max(1, Math.round(plays * scale * (0.45 + n / 20))),
+        change: seed ? ((change + (i + 2) * seed) % 71) - 35 : change,
+      };
+    });
+    if (state.target === 'ARTISTS') {
+      const byArtist = new Map();
+      list.forEach((r) => {
+        const a = byArtist.get(r.artist) || { name: r.artist, genre: r.genre, plays: 0, before: 0, count: 0, top: 0 };
+        if (r.plays > a.top) { a.top = r.plays; a.cover = r.cover; }
+        a.plays += r.plays;
+        a.before += r.plays / (1 + (r.change || 0) / 100);
+        a.count += 1;
+        byArtist.set(r.artist, a);
+      });
+      list = [...byArtist.values()].map((a) => ({ ...a, change: live ? null : Math.round((a.plays / a.before - 1) * 100) }));
+    }
+    return list;
+  }
+
+  // squarified treemap: 큰 항목부터 왼쪽 위에, 최대한 정사각형에 가깝게
+  function treemap(items, x, y, w, h) {
+    const out = [];
+    const total = items.reduce((t, i) => t + i.value, 0);
+    let rest = items.map((i) => ({ ...i, area: (i.value / total) * w * h })).sort((a, b) => b.area - a.area);
+    const worst = (row, side) => {
+      const sum = row.reduce((t, i) => t + i.area, 0);
+      return Math.max(...row.map((i) => {
+        const r = (side * side * i.area) / (sum * sum);
+        return Math.max(r, 1 / r);
+      }));
+    };
+    while (rest.length) {
+      const side = Math.min(w, h);
+      let n = 1;
+      while (n < rest.length && worst(rest.slice(0, n + 1), side) <= worst(rest.slice(0, n), side)) n++;
+      const row = rest.slice(0, n);
+      rest = rest.slice(n);
+      const thick = row.reduce((t, i) => t + i.area, 0) / side;
+      let pos = 0;
+      row.forEach((i) => {
+        const len = i.area / thick;
+        out.push(w >= h ? { ...i, x, y: y + pos, w: thick, h: len } : { ...i, x: x + pos, y, w: len, h: thick });
+        pos += len;
+      });
+      if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
+    }
+    return out;
+  }
+
+  const place = (el, x, y, w, h) => {
+    el.style.left = `${(x / W) * 100}%`;
+    el.style.top = `${(y / H) * 100}%`;
+    el.style.width = `calc(${(w / W) * 100}% - 2px)`;
+    el.style.height = `calc(${(h / H) * 100}% - 2px)`;
+  };
+
+  // 장르 제목에 커서를 대면 히트맵에 있는 항목을 많이 들은 순으로 보여줌
+  const genreList = $('#genre-list');
+  let closeTimer;
+  function hideList() { clearTimeout(closeTimer); genreList.hidden = true; }
+  function hideListSoon() { clearTimeout(closeTimer); closeTimer = setTimeout(hideList, 150); }
+  function showList(head, items) {
+    clearTimeout(closeTimer);
+    $('#tooltip').hidden = true;
+    genreList.replaceChildren(...[...items].sort((a, b) => b.plays - a.plays).map((item, i) => {
+      const li = document.createElement('li');
+      const img = Object.assign(document.createElement('img'), { src: item.cover.slice(5, -2), alt: '' });
+      const text = document.createElement('div');
+      text.append(
+        Object.assign(document.createElement('b'), { textContent: item.name }),
+        Object.assign(document.createElement('small'), { textContent: item.artist || `앨범 ${item.count}장` }),
+      );
+      li.append(
+        Object.assign(document.createElement('span'), { textContent: i + 1 }),
+        img,
+        text,
+        Object.assign(document.createElement('span'), { textContent: live ? '' : `${item.plays.toLocaleString()}회` }),
+      );
+      return li;
+    }));
+    genreList.hidden = false;
+    genreList.scrollTop = 0;
+    const r = head.getBoundingClientRect();
+    genreList.style.left = `${Math.max(8, Math.min(r.left, document.documentElement.clientWidth - genreList.offsetWidth - 8))}px`;
+    // 아래 공간이 모자라고 위가 더 넓으면 제목 위로 펼침
+    genreList.style.maxHeight = 'none';
+    const full = genreList.scrollHeight;
+    const below = window.innerHeight - r.bottom - 8;
+    const above = r.top - 8;
+    const up = full > below && above > below;
+    const height = Math.min(full, up ? above : below);
+    genreList.style.maxHeight = `${height}px`;
+    genreList.style.top = `${up ? r.top - height : r.bottom}px`;
+  }
+  genreList.addEventListener('pointerenter', () => clearTimeout(closeTimer));
+  genreList.addEventListener('pointerleave', hideListSoon);
+  window.addEventListener('scroll', hideList, { passive: true });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideList(); });
+
+  function drawHeatmap() {
+    hideList();
+    const map = $('.map');
+    map.replaceChildren();
+    const list = rows().map((r) => ({ ...r, value: r.plays }));
+    if (state.focus && !list.some((r) => r.genre === state.focus)) state.focus = null;
+    const rank = new Map([...list].sort((a, b) => b.plays - a.plays).map((r, i) => [r.name + r.artist, i + 1]));
+
+    const addTile = (t) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'tile';
+      place(el, t.x, t.y, t.w, t.h);
+      el.style.backgroundImage = t.cover;
+      const sub = t.artist || `앨범 ${t.count}장`;
+      const stat = !live ? `재생 ${t.plays.toLocaleString()}회\n${PERIODS[state.period][2]} 대비 ${signed(t.change)}`
+        : `${rank.get(t.name + t.artist)}위`;
+      const info = `${t.name}\n${sub} · ${t.genre}\n${stat}`;
+      el.setAttribute('aria-label', info);
+      el.dataset.info = info;
+      map.append(el);
+    };
+
+    if (state.group === 'NO GROUP') {
+      treemap(list, 0, 0, W, H).forEach(addTile);
+      return;
+    }
+    const addHead = (genre, x, y, w, zoomed) => {
+      const head = document.createElement('button');
+      head.type = 'button';
+      head.className = 'sector-name';
+      head.dataset.genre = genre;
+      head.setAttribute('aria-label', zoomed ? `${genre}, 전체 장르로 돌아가기` : `${genre} 크게 보기`);
+      const arrow = Object.assign(document.createElement('i'), { className: zoomed ? 'chevron back' : 'chevron' });
+      head.append(...(zoomed ? [arrow, genre] : [genre, arrow]));
+      head.addEventListener('click', (e) => {
+        tip.hidden = true;
+        go({ focus: zoomed ? null : genre });
+        $(`.sector-name[data-genre="${genre}"]`).focus({ preventScroll: true });
+        if (e.detail) hideList(); // 마우스로 누른 경우 목록은 닫음
+      });
+      const items = list.filter((r) => r.genre === genre);
+      head.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') showList(head, items); });
+      head.addEventListener('pointerleave', hideListSoon);
+      head.addEventListener('focus', () => { if (head.matches(':focus-visible')) showList(head, items); });
+      head.addEventListener('blur', hideListSoon);
+      place(head, x, y, w, HEAD + 2);
+      map.append(head);
+    };
+
+    // 장르 하나만 크게
+    if (state.focus) {
+      addHead(state.focus, 0, 0, W, true);
+      treemap(list.filter((r) => r.genre === state.focus), 0, HEAD, W, H - HEAD).forEach(addTile);
+      return;
+    }
+    const genres = [...new Set(list.map((r) => r.genre))].map((genre) => {
+      const children = list.filter((r) => r.genre === genre);
+      return { genre, children, value: children.reduce((t, r) => t + r.plays, 0) };
+    });
+    treemap(genres, 0, 0, W, H).forEach((g) => {
+      addHead(g.genre, g.x, g.y, g.w, false);
+      treemap(g.children, g.x, g.y + HEAD, g.w, g.h - HEAD).forEach(addTile);
+    });
+  }
+
+  // 마우스를 올리거나 키보드로 선택하면 상세 정보
+  const tip = $('#tooltip');
+  function showTip(tile, x, y) {
+    tip.textContent = tile.dataset.info;
+    tip.hidden = false;
+    tip.style.left = `${Math.min(x + 14, window.innerWidth - tip.offsetWidth - 8)}px`;
+    tip.style.top = `${Math.min(y + 14, window.innerHeight - tip.offsetHeight - 8)}px`;
+  }
+  $('.map').addEventListener('pointermove', (e) => {
+    const tile = e.target.closest('.tile');
+    if (tile) showTip(tile, e.clientX, e.clientY); else tip.hidden = true;
+  });
+  $('.map').addEventListener('pointerleave', () => { tip.hidden = true; });
+  $('.map').addEventListener('focusin', (e) => {
+    const r = e.target.getBoundingClientRect();
+    showTip(e.target, r.left, r.top);
+  });
+  $('.map').addEventListener('focusout', () => { tip.hidden = true; });
+
+  function render() {
+    document.querySelectorAll('.tab').forEach((tab) => {
+      if (tab.dataset.view === state.view) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    });
+    // 선택된 항목을 맨 위로, 나머지는 원래 순서
+    filters.forEach(({ el, menu, items }) => {
+      const value = state[el.dataset.key];
+      menu.append(...items);
+      menu.prepend(items.find((item) => item.dataset.value === value));
+    });
+    const isMap = state.view === 'heatmap';
+    $('#view').classList.toggle('placeholder', !isMap);
+    $('.map').hidden = !isMap;
+    if (isMap) drawHeatmap();
+  }
+  function go(changes) {
+    Object.assign(state, changes);
+    if (state.group === 'NO GROUP') state.focus = null;
+    render();
+  }
+
+  document.querySelectorAll('.tab').forEach((tab) =>
+    tab.addEventListener('click', () => go({ view: tab.dataset.view })));
+
+  filters.forEach(({ el, items }) => {
+    items.forEach((item) => item.addEventListener('click', () => {
+      // 접힌 글자를 누르면(터치 등) 펼치기만 함
+      if (item.matches(':first-child') && !el.matches(':hover')) return;
+      go({ [el.dataset.key]: item.dataset.value });
+      el.classList.add('closed');
+      item.blur();
+    }));
+    el.addEventListener('mouseleave', () => el.classList.remove('closed'));
+  });
+
+  // SOKURY = 기본 상태(메인)로
+  $('.logo').addEventListener('click', (e) => {
+    e.preventDefault();
+    go(DEFAULTS);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  // 계정 연동 팝업: ✕, Esc, 바깥 클릭으로 닫힘
+  $('.account').addEventListener('click', () => dialog.showModal());
+  dialog.querySelector('.close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => {
+    const r = dialog.getBoundingClientRect();
+    const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    if (e.target === dialog && outside) dialog.close();
+  });
+  // ── Spotify 연동 (PKCE: Client Secret 없이 브라우저에서 로그인) ──
+  const SPOTIFY_CLIENT_ID = ''; // 개발자 대시보드의 Client ID
+  const REDIRECT_URI = location.origin + location.pathname.replace(/index\.html$/, ''); // 대시보드에 등록한 주소와 같아야 함
+  const SCOPES = 'user-top-read user-read-recently-played';
+  const TOKEN_KEY = 'sokury.spotify';
+  const connectBtn = dialog.querySelector('.spotify');
+  const errorText = dialog.querySelector('.error');
+  const store = {
+    get(k, s = localStorage) { try { return JSON.parse(s.getItem(k)); } catch { return null; } },
+    set(k, v, s = localStorage) { try { s.setItem(k, JSON.stringify(v)); } catch {} },
+    del(k, s = localStorage) { try { s.removeItem(k); } catch {} },
+  };
+  let token = store.get(TOKEN_KEY);
+  const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  async function login() {
+    const verifier = base64url(crypto.getRandomValues(new Uint8Array(64)));
+    const stateKey = base64url(crypto.getRandomValues(new Uint8Array(16)));
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    store.set('sokury.pkce', { verifier, state: stateKey }, sessionStorage);
+    location.assign('https://accounts.spotify.com/authorize?' + new URLSearchParams({
+      response_type: 'code', client_id: SPOTIFY_CLIENT_ID, scope: SCOPES, redirect_uri: REDIRECT_URI,
+      code_challenge_method: 'S256', code_challenge: base64url(new Uint8Array(hash)), state: stateKey,
+    }));
+  }
+
+  async function requestToken(params) {
+    const res = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST', body: new URLSearchParams({ client_id: SPOTIFY_CLIENT_ID, ...params }),
+    });
+    if (!res.ok) { logout(); throw new Error(`로그인 실패 (${res.status})`); }
+    const data = await res.json();
+    token = {
+      access: data.access_token,
+      refresh: data.refresh_token || token?.refresh,
+      expires: Date.now() + (data.expires_in - 60) * 1000,
+    };
+    store.set(TOKEN_KEY, token);
+  }
+
+  async function api(path) {
+    if (Date.now() > token.expires) await requestToken({ grant_type: 'refresh_token', refresh_token: token.refresh });
+    const res = await fetch('https://api.spotify.com/v1' + path, { headers: { Authorization: `Bearer ${token.access}` } });
+    if (!res.ok) throw new Error(`불러오기 실패 (${res.status})`);
+    return res.json();
+  }
+  // 상위 항목은 한 번에 50개씩, 두 번
+  const fetchTop = async (type, range) => (await Promise.all([0, 50].map((offset) =>
+    api(`/me/top/${type}?time_range=${range}&limit=50&offset=${offset}`)))).flatMap((r) => r.items);
+
+  // Spotify의 세부 장르 이름을 큰 묶음으로
+  const SECTORS = [
+    ['K-POP', /k-pop|k-rap|korean pop/], ['HIP-HOP', /hip hop|rap|drill|trap/], ['R&B', /r&b|soul/],
+    ['ROCK', /rock|metal|punk|shoegaze/], ['ELECTRONIC', /electro|house|techno|edm|dubstep|drum and bass|ambient/],
+    ['JAZZ', /jazz|bossa/], ['POP', /pop/],
+  ];
+  const sectorOf = (genres = []) => SECTORS.find(([, re]) => genres.some((g) => re.test(g)))?.[0] || 'OTHER';
+
+  // 싱글은 제외하고 EP(4곡 이상)와 정규 앨범만
+  const isAlbum = (album) => album.album_type !== 'single' || album.total_tracks >= 4;
+
+  // 곡 순위(높을수록 큰 점수)를 앨범별로 합산
+  function toAlbums(entries, genreOf) {
+    const map = new Map();
+    entries.forEach(({ track, weight }) => {
+      const album = track.album;
+      if (!isAlbum(album)) return;
+      const artist = album.artists[0];
+      const item = map.get(album.id) || {
+        name: album.name, artist: artist.name, genre: genreOf.get(artist.id) || 'OTHER',
+        cover: `url("${album.images[0]?.url || ''}")`, plays: 0, change: null,
+      };
+      item.plays += weight;
+      map.set(album.id, item);
+    });
+    return [...map.values()].sort((a, b) => b.plays - a.plays).slice(0, 40);
+  }
+
+  async function loadLibrary() {
+    const [month, year, recent, artistsMonth, artistsYear] = await Promise.all([
+      fetchTop('tracks', 'short_term'), fetchTop('tracks', 'long_term'), api('/me/player/recently-played?limit=50'),
+      fetchTop('artists', 'short_term'), fetchTop('artists', 'long_term'),
+    ]);
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const byRank = (tracks) => tracks.map((track, i) => ({ track, weight: tracks.length - i }));
+    const periods = {
+      YEAR: byRank(year),
+      MONTH: byRank(month),
+      WEEK: recent.items.filter((r) => Date.parse(r.played_at) >= weekAgo).map((r) => ({ track: r.track, weight: 1 })),
+    };
+    const genreOf = new Map([...artistsMonth, ...artistsYear].map((a) => [a.id, sectorOf(a.genres)]));
+    // 상위 아티스트에 없던 아티스트의 장르는 하나씩 조회
+    const missing = new Set(Object.values(periods).flat()
+      .filter(({ track }) => isAlbum(track.album))
+      .map(({ track }) => track.album.artists[0].id)
+      .filter((id) => !genreOf.has(id)));
+    for (const id of [...missing].slice(0, 40)) {
+      try { genreOf.set(id, sectorOf((await api(`/artists/${id}`)).genres)); } catch { break; }
+    }
+    live = Object.fromEntries(Object.entries(periods).map(([key, entries]) => [key, toAlbums(entries, genreOf)]));
+  }
+
+  function updateAccount(name) {
+    $('.account').textContent = token ? name || 'Spotify' : 'No Account Connected';
+    connectBtn.textContent = token ? '연결 해제' : 'Spotify 연결';
+    connectBtn.disabled = !SPOTIFY_CLIENT_ID;
+  }
+  function logout() {
+    token = null; live = null;
+    store.del(TOKEN_KEY);
+    updateAccount();
+    render();
+  }
+  connectBtn.addEventListener('click', () => {
+    errorText.textContent = '';
+    if (token) { logout(); dialog.close(); } else login();
+  });
+
+  async function initSpotify() {
+    updateAccount();
+    if (!SPOTIFY_CLIENT_ID) return;
+    const query = new URLSearchParams(location.search);
+    const pending = store.get('sokury.pkce', sessionStorage);
+    try {
+      if (pending && query.get('state') === pending.state) {
+        history.replaceState(null, '', location.pathname);
+        store.del('sokury.pkce', sessionStorage);
+        if (!query.get('code')) return;
+        await requestToken({
+          grant_type: 'authorization_code', code: query.get('code'),
+          redirect_uri: REDIRECT_URI, code_verifier: pending.verifier,
+        });
+      }
+      if (!token) return;
+      const me = await api('/me');
+      updateAccount(me.display_name);
+      await loadLibrary();
+      render();
+    } catch (error) {
+      errorText.textContent = error.message;
+      if (!dialog.open) dialog.showModal();
+    }
+  }
+
+  render();
+  initSpotify();
+</script>
+</body>
+</html>

@@ -572,7 +572,7 @@
     if (e.target === dialog && outside) dialog.close();
   });
   // ── Spotify 연동 (PKCE: Client Secret 없이 브라우저에서 로그인) ──
-  const SPOTIFY_CLIENT_ID = ''; // 개발자 대시보드의 Client ID
+  const SPOTIFY_CLIENT_ID = '90c3738a512549efb85456804fceb152'; // 개발자 대시보드의 Client ID
   const REDIRECT_URI = location.origin + location.pathname.replace(/index\.html$/, ''); // 대시보드에 등록한 주소와 같아야 함
   const SCOPES = 'user-top-read user-read-recently-played';
   const TOKEN_KEY = 'sokury.spotify';

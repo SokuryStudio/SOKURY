@@ -6,7 +6,7 @@
 <title>SOKURY</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gothic+A1&family=Roboto:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;600&family=Roboto:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #fffaeb;
@@ -81,6 +81,7 @@
     border-bottom: 1px solid var(--line);
     font-family: "Gothic A1", sans-serif;
   }
+  [hidden] { display: none !important; }
   .filter {
     position: absolute;
     left: calc(var(--x) * var(--u));
@@ -164,6 +165,61 @@
     cursor: default;
   }
   .tile:hover, .tile:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+  /* ── GRID ── */
+  #view.auto { height: auto; }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: calc(2 * var(--u));
+    list-style: none;
+    font-family: Roboto, "Gothic A1", sans-serif;
+  }
+  .card {
+    --muted: rgba(0, 0, 0, 0.48);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    aspect-ratio: 1;
+    min-width: 0;
+    overflow: hidden;
+    padding: calc(32 * var(--u));
+    border: 1px solid rgba(0, 0, 0, 0.12);
+  }
+  .card .meta, .card .by { font-size: max(10px, calc(13 * var(--u))); line-height: 1.3; color: var(--muted); }
+  .card .meta { display: flex; gap: calc(18 * var(--u)); white-space: nowrap; }
+  .card .meta b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .card h2 {
+    flex: 1;
+    min-height: 0;
+    margin-top: calc(18 * var(--u));
+    font-size: calc(var(--size) * var(--u));
+    font-weight: 500;
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+    color: #111;
+  }
+  .card h2 span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+  }
+  .card .foot { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(16 * var(--u)); }
+  .card .by { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .thumb { flex: none; width: calc(56 * var(--u)); aspect-ratio: 1; background: center / cover no-repeat; }
+  /* 커서를 대면 커버가 아래에서 위로 차오르고, 떼면 내려감 */
+  .card .full {
+    position: absolute;
+    inset: 0;
+    background: center / cover no-repeat;
+    clip-path: inset(100% 0 0 0);
+    transition: clip-path 0.45s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  @media (hover: hover) { .card:hover .full { clip-path: inset(0); } }
+
   /* ── 장르 앨범 목록 ── */
   #genre-list {
     position: fixed;
@@ -242,6 +298,12 @@
   </header>
 
   <nav class="filters" aria-label="보기 설정">
+    <div class="filter" data-key="sort" style="--x:50" hidden>
+      <div class="menu">
+        <button type="button" class="item" data-value="TOP">TOP</button>
+        <button type="button" class="item" data-value="RECENT">RECENT</button>
+      </div>
+    </div>
     <div class="filter" data-key="period" style="--x:50">
       <div class="menu">
         <button type="button" class="item" data-value="YEAR">YEAR</button>
@@ -266,6 +328,7 @@
   <main>
     <section id="view">
       <div class="map"></div>
+      <ol class="cards" hidden></ol>
     </section>
   </main>
 
@@ -280,7 +343,7 @@
   </dialog>
 </div>
 <script>
-  const DEFAULTS = { view: 'heatmap', period: 'YEAR', group: 'SECTOR', target: 'ALBUMS', focus: null };
+  const DEFAULTS = { view: 'heatmap', period: 'YEAR', group: 'SECTOR', target: 'ALBUMS', focus: null, sort: 'TOP' };
   const state = { ...DEFAULTS };
   const $ = (q) => document.querySelector(q);
   const dialog = $('#connect-dialog');
@@ -326,7 +389,18 @@
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="600" height="600"><rect width="100" height="100" fill="${a}"/>${art}</svg>`;
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   });
+  // 최근 들은 노래 (가상): [곡, 앨범 번호, 몇 분 전]
+  const SONGS = [
+    ['Half Past Blue', 0, 4], ['Cherry Exit', 2, 8], ['Low Battery', 6, 12], ['Say It Slower', 11, 17], ['Harbor Lights', 15, 21],
+    ['Moonwalk Home', 0, 66], ['Pulse Check', 19, 70], ['Rooftop Weather', 7, 75], ['Tidal', 12, 79], ['Second Coffee', 22, 190],
+    ['Bloom Again', 1, 194], ['Window Seat', 16, 199], ['Night Bus 143', 7, 204], ['Orbit', 20, 610], ['Static', 3, 614],
+    ['Amber', 13, 619], ['Old Receipts', 17, 1500], ['Fifth & Main', 23, 1506], ['Glass', 4, 1511], ['Spare Change', 9, 1515],
+    ['Ribbon Cutting', 5, 2900], ['Greenhouse', 21, 2905], ['Dear You', 14, 2911], ['Twelve to Four', 10, 2916],
+  ].map(([name, i, ago]) => ({
+    name, album: ALBUMS[i][0], artist: ALBUMS[i][1], cover: COVERS[i], at: Date.now() - ago * 60000,
+  }));
   let live = null; // 연결된 계정의 실제 데이터
+  let liveRecent = []; // 연결된 계정에서 최근 들은 노래
   const signed = (c) => (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(c) + '%';
 
   function rows() {
@@ -335,7 +409,7 @@
     let list = live ? live[state.period] : ALBUMS.map(([album, artist, genre, plays, change], i) => {
       const n = seed ? ((i + 1) * seed) % 23 : 11;
       return {
-        name: album, artist, genre, cover: COVERS[i],
+        name: album, artist, genre, cover: COVERS[i], tracks: 5 + ((i * 7) % 10), year: 2026 - ((i * 5) % 9),
         plays: Math.max(1, Math.round(plays * scale * (0.45 + n / 20))),
         change: seed ? ((change + (i + 2) * seed) % 71) - 35 : change,
       };
@@ -353,6 +427,48 @@
       list = [...byArtist.values()].map((a) => ({ ...a, change: live ? null : Math.round((a.plays / a.before - 1) * 100) }));
     }
     return list;
+  }
+
+  // ── GRID ──
+  const two = (n) => String(n).padStart(2, '0');
+  const stamp = (at) => {
+    const d = new Date(at);
+    return `${two(d.getMonth() + 1)}.${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  };
+  // 제목 길이에 맞춘 글자 크기 (한글·한자는 폭이 넓음)
+  function titleSize(name) {
+    const width = (text) => [...text].reduce((t, ch) => t + (ch.charCodeAt(0) > 0x2e7f ? 0.95 : 0.53), 0);
+    const longest = Math.max(...name.split(/\s+/).map(width));
+    const byWord = 265 / longest;
+    const byTotal = Math.sqrt((265 * 150 * 0.72) / (width(name) * 1.14));
+    return Math.max(20, Math.min(50, byWord, byTotal)).toFixed(1);
+  }
+  function drawGrid() {
+    const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+    const cards = state.sort === 'RECENT'
+      ? [...(live ? liveRecent : SONGS)].sort((a, b) => b.at - a.at)
+        .map((r) => ({ ...r, left: r.album, right: [stamp(r.at)], by: r.artist }))
+      : rows().sort((a, b) => b.plays - a.plays).map((r, i) => ({
+        ...r,
+        left: String(i + 1),
+        right: r.artist ? [`${r.tracks} ${r.tracks === 1 ? 'track' : 'tracks'}`, r.year] : [`${r.count} ${r.count === 1 ? 'album' : 'albums'}`],
+        by: r.artist,
+      }));
+    $('.cards').replaceChildren(...cards.map((c) => {
+      const li = make('li', 'card');
+      const meta = make('p', 'meta');
+      meta.append(make('b', '', c.left), ...c.right.filter(Boolean).map((t) => make('span', '', t)));
+      const title = make('h2', '');
+      title.append(make('span', '', c.name));
+      title.style.setProperty('--size', titleSize(c.name));
+      const foot = make('div', 'foot');
+      const thumb = make('span', 'thumb');
+      const full = make('span', 'full');
+      thumb.style.backgroundImage = full.style.backgroundImage = c.cover;
+      foot.append(make('p', 'by', c.by ? `By ${c.by}` : ''), thumb);
+      li.append(meta, title, foot, full);
+      return li;
+    }));
   }
 
   // squarified treemap: 큰 항목부터 왼쪽 위에, 최대한 정사각형에 가깝게
@@ -532,9 +648,22 @@
       menu.prepend(items.find((item) => item.dataset.value === value));
     });
     const isMap = state.view === 'heatmap';
-    $('#view').classList.toggle('placeholder', !isMap);
+    const isGrid = state.view === 'grid';
+    // GRID: [TOP/RECENT] [기간] [앨범/아티스트], RECENT는 최신순이라 기간·대상 없음
+    const slots = isGrid ? (state.sort === 'RECENT' ? ['sort'] : ['sort', 'period', 'target']) : ['period', 'group', 'target'];
+    filters.forEach(({ el }) => {
+      const slot = slots.indexOf(el.dataset.key);
+      el.hidden = slot < 0;
+      if (slot >= 0) el.style.setProperty('--x', 50 + slot * 250);
+    });
+    $('#view').classList.toggle('placeholder', !isMap && !isGrid);
+    $('#view').classList.toggle('auto', isGrid);
     $('.map').hidden = !isMap;
+    $('.cards').hidden = !isGrid;
+    hideList();
+    $('#tooltip').hidden = true;
     if (isMap) drawHeatmap();
+    if (isGrid) drawGrid();
   }
   function go(changes) {
     Object.assign(state, changes);
@@ -614,34 +743,134 @@
   async function api(path) {
     if (Date.now() > token.expires) await requestToken({ grant_type: 'refresh_token', refresh_token: token.refresh });
     const res = await fetch('https://api.spotify.com/v1' + path, { headers: { Authorization: `Bearer ${token.access}` } });
-    if (!res.ok) throw new Error(`불러오기 실패 (${res.status})`);
+    if (!res.ok) throw Object.assign(new Error(`불러오기 실패 (${res.status})`), { status: res.status, wait: Number(res.headers.get('Retry-After')) || 5 });
     return res.json();
   }
   // 상위 항목은 한 번에 50개씩, 두 번
   const fetchTop = async (type, range) => (await Promise.all([0, 50].map((offset) =>
     api(`/me/top/${type}?time_range=${range}&limit=50&offset=${offset}`)))).flatMap((r) => r.items);
 
-  // Spotify의 세부 장르 이름을 큰 묶음으로
+  // 세부 장르 이름을 큰 묶음으로 
   const SECTORS = [
-    ['K-POP', /k-pop|k-rap|korean pop/], ['HIP-HOP', /hip hop|rap|drill|trap/], ['R&B', /r&b|soul/],
-    ['ROCK', /rock|metal|punk|shoegaze/], ['ELECTRONIC', /electro|house|techno|edm|dubstep|drum and bass|ambient/],
+    ['K-POP', /k-pop|k-rap|korean pop/], ['J-POP', /j-pop|anime/], ['HIP-HOP', /hip.?hop|rap|drill|trap/],
+    ['R&B', /r&b|soul/], ['ROCK', /rock|metal|punk|shoegaze|alternative/],
+    ['ELECTRONIC', /electro|house|techno|edm|dubstep|drum and bass|ambient|dance/],
     ['JAZZ', /jazz|bossa/], ['POP', /pop/],
   ];
-  const sectorOf = (genres = []) => SECTORS.find(([, re]) => genres.some((g) => re.test(g)))?.[0] || 'OTHER';
+  // 장르 정보가 없으면 null, 묶음에 없는 이름은 그대로 사용
+  const sectorOf = (genres = []) => {
+    const names = genres.filter(Boolean).map((g) => g.toLowerCase());
+    if (!names.length) return null;
+    return SECTORS.find(([, re]) => names.some((g) => re.test(g)))?.[0] || names[0].toUpperCase();
+  };
+
+  // ── 아티스트 장르 (Spotify API만 사용) ──
+  // 아티스트 정보에 장르가 없으면 검색의 genre: 필터로 역추적:
+  // "이 장르 안에서 이 아티스트를 검색" → 같은 ID가 나오면 그 장르
+  const GENRE_KEY = 'sokury.genres.v2';
+  const TERM_KEY = 'sokury.genreTerms';
+  store.del('sokury.genres');
+  const genreOf = new Map(Object.entries(store.get(GENRE_KEY) || {}));
+  const saveGenre = (id, genre) => {
+    genreOf.set(id, genre);
+    store.set(GENRE_KEY, Object.fromEntries(genreOf));
+  };
+  const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+  // [히트맵 묶음, Spotify 장르 이름]. 좁은 장르부터 확인
+  const GENRE_TERMS = [
+    ['K-POP', 'k-pop'], ['HIP-HOP', 'k-rap'], ['BALLAD', 'k-ballad'], ['INDIE', 'k-indie'], ['J-POP', 'j-pop'],
+    ['HIP-HOP', 'hip hop'], ['HIP-HOP', 'rap'], ['R&B', 'r&b'], ['R&B', 'soul'], ['ROCK', 'rock'], ['ROCK', 'metal'],
+    ['INDIE', 'indie'], ['ELECTRONIC', 'electronic'], ['ELECTRONIC', 'edm'], ['JAZZ', 'jazz'],
+    ['CLASSICAL', 'classical'], ['SOUNDTRACK', 'soundtrack'], ['POP', 'pop'],
+  ];
+  const SEARCH_BUDGET = 200; // 한 번 접속할 때 검색 횟수 상한. 남은 아티스트는 다음 접속 때 이어서 확인
+  let searchCount = 0;
+
+  async function searchArtists(q) {
+    if (searchCount >= SEARCH_BUDGET) throw new Error('budget');
+    searchCount++;
+    await sleep(250);
+    const path = '/search?' + new URLSearchParams({ q, type: 'artist', limit: 10 });
+    try {
+      return (await api(path)).artists.items.filter(Boolean);
+    } catch (error) {
+      if (error.status !== 429 || error.wait > 30) throw error;
+      await sleep(error.wait * 1000);
+      return (await api(path)).artists.items.filter(Boolean);
+    }
+  }
+
+  // 실제로 통하는 장르 표기만 골라 저장 (예: genre:hip-hop / genre:"hip hop")
+  async function workingTerms() {
+    const saved = store.get(TERM_KEY);
+    if (saved) return saved;
+    // 없는 장르인데도 결과가 나오면 필터가 무시되는 것이므로 사용하지 않음
+    if ((await searchArtists('genre:zzqxnotagenre')).length) return [];
+    const found = [];
+    for (const [sector, name] of GENRE_TERMS) {
+      const forms = new Set([`genre:${name.replace(/ /g, '-')}`, `genre:"${name}"`]);
+      for (const filter of forms) {
+        if ((await searchArtists(filter)).length) { found.push([sector, filter]); break; }
+      }
+    }
+    if (found.length) store.set(TERM_KEY, found);
+    return found;
+  }
+
+  async function fillGenres(library) {
+    const items = Object.values(library).flat();
+    const waiting = new Map(); // 장르를 모르는 아티스트 (많이 들은 순)
+    [...items].sort((a, b) => b.plays - a.plays)
+      .forEach((item) => { if (!genreOf.has(item.artistId)) waiting.set(item.artistId, item.artist); });
+    if (!waiting.size) return;
+    const apply = () => {
+      if (live !== library) return;
+      items.forEach((item) => { item.genre = genreOf.get(item.artistId) || 'OTHER'; });
+      render();
+    };
+    let count = 0;
+    try {
+      const terms = await workingTerms();
+      console.info('[SOKURY] 사용 가능한 장르 필터:', terms.map(([, f]) => f).join(', ') || '없음');
+      if (!terms.length) return;
+      const hits = new Map(); // 자주 나온 장르부터 확인해 검색 횟수를 줄임
+      for (const [id, name] of waiting) {
+        const order = [...terms].sort((a, b) => (hits.get(b[1]) || 0) - (hits.get(a[1]) || 0));
+        let genre = 'OTHER';
+        for (const [sector, filter] of order) {
+          if (live !== library) return; // 연결을 해제하면 중단
+          const found = await searchArtists(`${filter} ${name.replace(/[":]/g, ' ')}`);
+          if (found.some((artist) => artist.id === id)) {
+            genre = sector;
+            hits.set(filter, (hits.get(filter) || 0) + 1);
+            break;
+          }
+        }
+        saveGenre(id, genre);
+        if (++count % 5 === 0) apply();
+      }
+    } catch (error) {
+      console.info('[SOKURY] 장르 확인 중단:', error.message);
+    } finally {
+      if (count) apply();
+    }
+  }
 
   // 싱글은 제외하고 EP(4곡 이상)와 정규 앨범만
   const isAlbum = (album) => album.album_type !== 'single' || album.total_tracks >= 4;
 
   // 곡 순위(높을수록 큰 점수)를 앨범별로 합산
-  function toAlbums(entries, genreOf) {
+  function toAlbums(entries) {
     const map = new Map();
     entries.forEach(({ track, weight }) => {
       const album = track.album;
       if (!isAlbum(album)) return;
       const artist = album.artists[0];
       const item = map.get(album.id) || {
-        name: album.name, artist: artist.name, genre: genreOf.get(artist.id) || 'OTHER',
+        name: album.name, artist: artist.name, artistId: artist.id, genre: genreOf.get(artist.id) || 'OTHER',
         cover: `url("${album.images[0]?.url || ''}")`, plays: 0, change: null,
+        tracks: album.total_tracks, year: album.release_date?.slice(0, 4),
       };
       item.plays += weight;
       map.set(album.id, item);
@@ -661,16 +890,23 @@
       MONTH: byRank(month),
       WEEK: recent.items.filter((r) => Date.parse(r.played_at) >= weekAgo).map((r) => ({ track: r.track, weight: 1 })),
     };
-    const genreOf = new Map([...artistsMonth, ...artistsYear].map((a) => [a.id, sectorOf(a.genres)]));
-    // 상위 아티스트에 없던 아티스트의 장르는 하나씩 조회
-    const missing = new Set(Object.values(periods).flat()
-      .filter(({ track }) => isAlbum(track.album))
-      .map(({ track }) => track.album.artists[0].id)
-      .filter((id) => !genreOf.has(id)));
-    for (const id of [...missing].slice(0, 40)) {
-      try { genreOf.set(id, sectorOf((await api(`/artists/${id}`)).genres)); } catch { break; }
-    }
-    live = Object.fromEntries(Object.entries(periods).map(([key, entries]) => [key, toAlbums(entries, genreOf)]));
+    // Spotify가 장르를 주는 경우에는 바로 사용
+    [...artistsMonth, ...artistsYear].forEach((a) => {
+      const genre = sectorOf(a.genres);
+      if (genre) saveGenre(a.id, genre);
+    });
+    // 같은 노래를 여러 번 들었으면 가장 최근 한 번만
+    const latest = new Map();
+    [...recent.items].sort((a, b) => Date.parse(b.played_at) - Date.parse(a.played_at)).forEach(({ track, played_at }) => {
+      if (latest.has(track.id)) return;
+      latest.set(track.id, {
+        name: track.name, album: track.album.name, artist: track.artists[0].name,
+        cover: `url("${track.album.images[0]?.url || ''}")`, at: Date.parse(played_at),
+      });
+    });
+    liveRecent = [...latest.values()];
+    live = Object.fromEntries(Object.entries(periods).map(([key, entries]) => [key, toAlbums(entries)]));
+    fillGenres(live); // 나머지 장르는 화면을 띄운 뒤 채움
   }
 
   function updateAccount(name) {
@@ -679,7 +915,7 @@
     connectBtn.disabled = !SPOTIFY_CLIENT_ID;
   }
   function logout() {
-    token = null; live = null;
+    token = null; live = null; liveRecent = [];
     store.del(TOKEN_KEY);
     updateAccount();
     render();

@@ -568,7 +568,7 @@
       const sub = t.artist || `앨범 ${t.count}장`;
       const stat = !live ? `재생 ${t.plays.toLocaleString()}회\n${PERIODS[state.period][2]} 대비 ${signed(t.change)}`
         : `${rank.get(t.name + t.artist)}위`;
-      const info = `${t.name}\n${sub} · ${t.genre}\n${stat}`;
+      const info = `${t.name}\n${[sub, t.genre].filter(Boolean).join(' · ')}\n${stat}`;
       el.setAttribute('aria-label', info);
       el.dataset.info = info;
       map.append(el);
@@ -612,6 +612,8 @@
       return { genre, children, value: children.reduce((t, r) => t + r.plays, 0) };
     });
     treemap(genres, 0, 0, W, H).forEach((g) => {
+      // 장르가 없는 앨범은 제목 없이 커버만
+      if (!g.genre) { treemap(g.children, g.x, g.y, g.w, g.h).forEach(addTile); return; }
       addHead(g.genre, g.x, g.y, g.w, false);
       treemap(g.children, g.x, g.y + HEAD, g.w, g.h - HEAD).forEach(addTile);
     });
@@ -750,125 +752,20 @@
   const fetchTop = async (type, range) => (await Promise.all([0, 50].map((offset) =>
     api(`/me/top/${type}?time_range=${range}&limit=50&offset=${offset}`)))).flatMap((r) => r.items);
 
-  // 세부 장르 이름을 큰 묶음으로 
-  const SECTORS = [
-    ['K-POP', /k-pop|k-rap|korean pop/], ['J-POP', /j-pop|anime/], ['HIP-HOP', /hip.?hop|rap|drill|trap/],
-    ['R&B', /r&b|soul/], ['ROCK', /rock|metal|punk|shoegaze|alternative/],
-    ['ELECTRONIC', /electro|house|techno|edm|dubstep|drum and bass|ambient|dance/],
-    ['JAZZ', /jazz|bossa/], ['POP', /pop/],
-  ];
-  // 장르 정보가 없으면 null, 묶음에 없는 이름은 그대로 사용
-  const sectorOf = (genres = []) => {
-    const names = genres.filter(Boolean).map((g) => g.toLowerCase());
-    if (!names.length) return null;
-    return SECTORS.find(([, re]) => names.some((g) => re.test(g)))?.[0] || names[0].toUpperCase();
-  };
-
-  // ── 아티스트 장르 (Spotify API만 사용) ──
-  // 아티스트 정보에 장르가 없으면 검색의 genre: 필터로 역추적:
-  // "이 장르 안에서 이 아티스트를 검색" → 같은 ID가 나오면 그 장르
-  const GENRE_KEY = 'sokury.genres.v2';
-  const TERM_KEY = 'sokury.genreTerms';
-  store.del('sokury.genres');
-  const genreOf = new Map(Object.entries(store.get(GENRE_KEY) || {}));
-  const saveGenre = (id, genre) => {
-    genreOf.set(id, genre);
-    store.set(GENRE_KEY, Object.fromEntries(genreOf));
-  };
-  const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-
-  // [히트맵 묶음, Spotify 장르 이름]. 좁은 장르부터 확인
-  const GENRE_TERMS = [
-    ['K-POP', 'k-pop'], ['HIP-HOP', 'k-rap'], ['BALLAD', 'k-ballad'], ['INDIE', 'k-indie'], ['J-POP', 'j-pop'],
-    ['HIP-HOP', 'hip hop'], ['HIP-HOP', 'rap'], ['R&B', 'r&b'], ['R&B', 'soul'], ['ROCK', 'rock'], ['ROCK', 'metal'],
-    ['INDIE', 'indie'], ['ELECTRONIC', 'electronic'], ['ELECTRONIC', 'edm'], ['JAZZ', 'jazz'],
-    ['CLASSICAL', 'classical'], ['SOUNDTRACK', 'soundtrack'], ['POP', 'pop'],
-  ];
-  const SEARCH_BUDGET = 200; // 한 번 접속할 때 검색 횟수 상한. 남은 아티스트는 다음 접속 때 이어서 확인
-  let searchCount = 0;
-
-  async function searchArtists(q) {
-    if (searchCount >= SEARCH_BUDGET) throw new Error('budget');
-    searchCount++;
-    await sleep(250);
-    const path = '/search?' + new URLSearchParams({ q, type: 'artist', limit: 10 });
-    try {
-      return (await api(path)).artists.items.filter(Boolean);
-    } catch (error) {
-      if (error.status !== 429 || error.wait > 30) throw error;
-      await sleep(error.wait * 1000);
-      return (await api(path)).artists.items.filter(Boolean);
-    }
-  }
-
-  // 실제로 통하는 장르 표기만 골라 저장 (예: genre:hip-hop / genre:"hip hop")
-  async function workingTerms() {
-    const saved = store.get(TERM_KEY);
-    if (saved) return saved;
-    // 없는 장르인데도 결과가 나오면 필터가 무시되는 것이므로 사용하지 않음
-    if ((await searchArtists('genre:zzqxnotagenre')).length) return [];
-    const found = [];
-    for (const [sector, name] of GENRE_TERMS) {
-      const forms = new Set([`genre:${name.replace(/ /g, '-')}`, `genre:"${name}"`]);
-      for (const filter of forms) {
-        if ((await searchArtists(filter)).length) { found.push([sector, filter]); break; }
-      }
-    }
-    if (found.length) store.set(TERM_KEY, found);
-    return found;
-  }
-
-  async function fillGenres(library) {
-    const items = Object.values(library).flat();
-    const waiting = new Map(); // 장르를 모르는 아티스트 (많이 들은 순)
-    [...items].sort((a, b) => b.plays - a.plays)
-      .forEach((item) => { if (!genreOf.has(item.artistId)) waiting.set(item.artistId, item.artist); });
-    if (!waiting.size) return;
-    const apply = () => {
-      if (live !== library) return;
-      items.forEach((item) => { item.genre = genreOf.get(item.artistId) || 'OTHER'; });
-      render();
-    };
-    let count = 0;
-    try {
-      const terms = await workingTerms();
-      console.info('[SOKURY] 사용 가능한 장르 필터:', terms.map(([, f]) => f).join(', ') || '없음');
-      if (!terms.length) return;
-      const hits = new Map(); // 자주 나온 장르부터 확인해 검색 횟수를 줄임
-      for (const [id, name] of waiting) {
-        const order = [...terms].sort((a, b) => (hits.get(b[1]) || 0) - (hits.get(a[1]) || 0));
-        let genre = 'OTHER';
-        for (const [sector, filter] of order) {
-          if (live !== library) return; // 연결을 해제하면 중단
-          const found = await searchArtists(`${filter} ${name.replace(/[":]/g, ' ')}`);
-          if (found.some((artist) => artist.id === id)) {
-            genre = sector;
-            hits.set(filter, (hits.get(filter) || 0) + 1);
-            break;
-          }
-        }
-        saveGenre(id, genre);
-        if (++count % 5 === 0) apply();
-      }
-    } catch (error) {
-      console.info('[SOKURY] 장르 확인 중단:', error.message);
-    } finally {
-      if (count) apply();
-    }
-  }
+  ['sokury.genres', 'sokury.genres.v2', 'sokury.genreTerms'].forEach((key) => store.del(key)); // 예전 장르 저장값 삭제
 
   // 싱글은 제외하고 EP(4곡 이상)와 정규 앨범만
   const isAlbum = (album) => album.album_type !== 'single' || album.total_tracks >= 4;
 
   // 곡 순위(높을수록 큰 점수)를 앨범별로 합산
-  function toAlbums(entries) {
+  function toAlbums(entries, genreOf) {
     const map = new Map();
     entries.forEach(({ track, weight }) => {
       const album = track.album;
       if (!isAlbum(album)) return;
       const artist = album.artists[0];
       const item = map.get(album.id) || {
-        name: album.name, artist: artist.name, artistId: artist.id, genre: genreOf.get(artist.id) || 'OTHER',
+        name: album.name, artist: artist.name, artistId: artist.id, genre: genreOf.get(artist.id) || null,
         cover: `url("${album.images[0]?.url || ''}")`, plays: 0, change: null,
         tracks: album.total_tracks, year: album.release_date?.slice(0, 4),
       };
@@ -890,11 +787,8 @@
       MONTH: byRank(month),
       WEEK: recent.items.filter((r) => Date.parse(r.played_at) >= weekAgo).map((r) => ({ track: r.track, weight: 1 })),
     };
-    // Spotify가 장르를 주는 경우에는 바로 사용
-    [...artistsMonth, ...artistsYear].forEach((a) => {
-      const genre = sectorOf(a.genres);
-      if (genre) saveGenre(a.id, genre);
-    });
+    // 장르는 Spotify가 준 이름 그대로만 사용. 안 주면 묶지 않음
+    const genreOf = new Map([...artistsMonth, ...artistsYear].map((a) => [a.id, a.genres?.[0]?.toUpperCase()]));
     // 같은 노래를 여러 번 들었으면 가장 최근 한 번만
     const latest = new Map();
     [...recent.items].sort((a, b) => Date.parse(b.played_at) - Date.parse(a.played_at)).forEach(({ track, played_at }) => {
@@ -905,8 +799,7 @@
       });
     });
     liveRecent = [...latest.values()];
-    live = Object.fromEntries(Object.entries(periods).map(([key, entries]) => [key, toAlbums(entries)]));
-    fillGenres(live); // 나머지 장르는 화면을 띄운 뒤 채움
+    live = Object.fromEntries(Object.entries(periods).map(([key, entries]) => [key, toAlbums(entries, genreOf)]));
   }
 
   function updateAccount(name) {

@@ -11,6 +11,7 @@
 <link href="https://cdn.jsdelivr.net/npm/@fontsource/gothic-a1@6.0.0/500.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@fontsource/gothic-a1@6.0.0/600.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@fontsource/gothic-a1@6.0.0/700.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@fontsource/gothic-a1@6.0.0/800.css" rel="stylesheet">
 <style>
   :root {
     --bg: #fffaeb;
@@ -243,6 +244,9 @@
     letter-spacing: -0.035em;
   }
   .list .card h2 span { display: block; max-width: 100%; margin-left: -0.05em; padding-right: 0.06em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 한글은 같은 px에서 더 커 보여서, 영문 대문자 높이에 맞게 줄임 */
+  .card h2 .ko { position: relative; top: -0.07em; font-size: 0.8em; font-style: normal; font-weight: 600; }
+  .list .card h2 .ko { font-weight: 800; }
   .list .card .full { left: auto; height: 100%; aspect-ratio: 1; }
 
   /* ── 장르 앨범 목록 ── */
@@ -509,7 +513,10 @@
       meta.append(make('b', '', c.left), ...c.info.filter(Boolean).map((t) => make('span', '', t)));
       if (last) meta.append(make('span', 'last', last));
       const title = make('h2', '');
-      title.append(make('span', '', c.name));
+      const name = make('span', '');
+      c.name.split(/([\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+)/).filter(Boolean).forEach((part) =>
+        name.append(/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(part) ? make('i', 'ko', part) : part));
+      title.append(name);
       const foot = make('div', 'foot');
       const thumb = make('span', 'thumb');
       const full = make('span', 'full');

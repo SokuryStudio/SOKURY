@@ -6,10 +6,11 @@
 <title>SOKURY</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@fontsource/gothic-a1@6.0.0/400.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@fontsource/gothic-a1@6.0.0/500.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@fontsource/gothic-a1@6.0.0/600.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@fontsource/gothic-a1@6.0.0/700.css" rel="stylesheet">
 <style>
   :root {
     --bg: #fffaeb;
@@ -77,10 +78,13 @@
   .account { grid-column: 8; font-size: calc(15 * var(--u)); color: #999; }
 
   /* ── 필터 줄 ── */
+  /* 스크롤하면 GNB는 올라가 사라지고 이 줄만 화면 위에 남음 */
   .filters {
-    position: relative;
-    z-index: 1;
-    height: calc(80 * var(--u));
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--bg);
+    height: calc(64 * var(--u));
     border-bottom: 1px solid var(--line);
     font-family: "Gothic A1", sans-serif;
   }
@@ -88,7 +92,7 @@
   .filter {
     position: absolute;
     left: calc(var(--x) * var(--u));
-    top: calc(26 * var(--u));
+    top: calc(18 * var(--u));
     width: calc(120 * var(--u));
     height: calc(40 * var(--u));
   }
@@ -110,7 +114,7 @@
   }
   .item {
     position: relative;
-    top: calc(-4 * var(--u)); /* 글자 윗선을 Figma의 y=173에 맞춤 */
+    top: calc(-4 * var(--u)); /* 글자 윗선을 줄 중앙에 맞춤 */
     display: block;
     width: 100%;
     height: calc(40 * var(--u));
@@ -135,7 +139,6 @@
   /* ── 콘텐츠 영역 ── */
   main { padding: calc(20 * var(--u)) calc(50 * var(--u)) calc(50 * var(--u)); }
   #view { position: relative; height: calc(872 * var(--u)); }
-  #view.placeholder { background: #d8d8d8; }
 
   /* ── 히트맵 ── */
   .map { position: absolute; inset: 0; }
@@ -189,14 +192,14 @@
     padding: calc(32 * var(--u));
     border: 1px solid rgba(0, 0, 0, 0.12);
   }
-  .card .meta, .card .by { font-size: max(10px, calc(13 * var(--u))); line-height: 1.3; color: var(--muted); }
+  .card .meta, .card .by { font-size: max(10px, calc(12 * var(--u))); line-height: 1.3; color: var(--muted); }
   .card .meta { display: flex; gap: calc(18 * var(--u)); white-space: nowrap; }
   .card .meta b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
   .card h2 {
     flex: 1;
     min-height: 0;
     margin-top: calc(18 * var(--u));
-    font-size: calc(var(--size) * var(--u));
+    font-size: calc(42 * var(--u));
     font-weight: 500;
     line-height: 1.14;
     letter-spacing: -0.025em;
@@ -223,6 +226,25 @@
   }
   @media (hover: hover) { .card:hover .full { clip-path: inset(0); } }
 
+  /* ── LIST ── 한 줄에 하나씩, 제목은 한 줄 */
+  .cards.list { grid-template-columns: minmax(0, 1fr); }
+  .list .card { aspect-ratio: auto; height: calc(220 * var(--u)); padding-block: calc(24 * var(--u)); }
+  .list .card .meta .last { min-width: calc(190 * var(--u)); text-align: right; }
+  .list .card h2 {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    position: relative;
+    top: calc(18 * var(--u)); /* 줄 높이의 가운데에 맞춤 */
+    padding-right: calc(72 * var(--u)); /* 오른쪽 아래 커버 자리 */
+    font-size: calc(80 * var(--u));
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+  }
+  .list .card h2 span { display: block; max-width: 100%; margin-left: -0.05em; padding-right: 0.06em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list .card .full { left: auto; height: 100%; aspect-ratio: 1; }
+
   /* ── 장르 앨범 목록 ── */
   #genre-list {
     position: fixed;
@@ -243,7 +265,7 @@
     align-items: center;
     gap: 10px;
     padding: 6px 12px;
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.3;
   }
   #genre-list img { width: 36px; height: 36px; }
@@ -260,7 +282,7 @@
     padding: 10px 12px;
     background: var(--bg);
     border: 1px solid var(--line);
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.6;
     white-space: pre-line;
   }
@@ -281,7 +303,7 @@
   dialog h2 { font-size: 24px; font-weight: 600; margin-bottom: 32px; }
   dialog button { font-size: 15px; }
   dialog .spotify { width: 100%; padding: 16px; border: 1px solid var(--line); }
-  dialog .error { margin-top: 12px; font-size: 13px; color: #a8231f; }
+  dialog .error { margin-top: 12px; font-size: 12px; color: #a8231f; }
   dialog .error:empty { display: none; }
   dialog .spotify:disabled { cursor: default; color: #999; }
   dialog .close { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; }
@@ -303,8 +325,14 @@
   <nav class="filters" aria-label="보기 설정">
     <div class="filter" data-key="sort" style="--x:50" hidden>
       <div class="menu">
-        <button type="button" class="item" data-value="TOP">TOP</button>
         <button type="button" class="item" data-value="RECENT">RECENT</button>
+        <button type="button" class="item" data-value="TOP">TOP</button>
+      </div>
+    </div>
+    <div class="filter" data-key="unit" style="--x:300" hidden>
+      <div class="menu">
+        <button type="button" class="item" data-value="ALBUMS">ALBUMS</button>
+        <button type="button" class="item" data-value="TRACKS">TRACKS</button>
       </div>
     </div>
     <div class="filter" data-key="period" style="--x:50">
@@ -346,7 +374,7 @@
   </dialog>
 </div>
 <script>
-  const DEFAULTS = { view: 'heatmap', period: 'YEAR', group: 'SECTOR', target: 'ALBUMS', focus: null, sort: 'TOP' };
+  const DEFAULTS = { view: 'heatmap', period: 'YEAR', group: 'SECTOR', target: 'ALBUMS', focus: null, sort: 'RECENT', unit: 'ALBUMS' };
   const state = { ...DEFAULTS };
   const $ = (q) => document.querySelector(q);
   const dialog = $('#connect-dialog');
@@ -400,7 +428,7 @@
     ['Amber', 13, 619], ['Old Receipts', 17, 1500], ['Fifth & Main', 23, 1506], ['Glass', 4, 1511], ['Spare Change', 9, 1515],
     ['Ribbon Cutting', 5, 2900], ['Greenhouse', 21, 2905], ['Dear You', 14, 2911], ['Twelve to Four', 10, 2916],
   ].map(([name, i, ago]) => ({
-    name, album: ALBUMS[i][0], artist: ALBUMS[i][1], cover: COVERS[i], at: Date.now() - ago * 60000,
+    name, albumId: i, album: ALBUMS[i][0], artist: ALBUMS[i][1], cover: COVERS[i], at: Date.now() - ago * 60000,
   }));
   // 임시 아티스트 프로필
   const PROFILES = new Map([...new Set(ALBUMS.map((a) => a[1]))].map((name, i) => {
@@ -419,7 +447,7 @@
     let list = live ? live[state.period] : ALBUMS.map(([album, artist, genre, plays, change], i) => {
       const n = seed ? ((i + 1) * seed) % 23 : 11;
       return {
-        name: album, artist, genre, cover: COVERS[i], tracks: 5 + ((i * 7) % 10), year: 2026 - ((i * 5) % 9),
+        name: album, artist, genre, cover: COVERS[i], type: (i * 7) % 10 < 2 ? 'EP' : 'Album', tracks: 5 + ((i * 7) % 10), year: 2026 - ((i * 5) % 9),
         plays: Math.max(1, Math.round(plays * scale * (0.45 + n / 20))),
         change: seed ? ((change + (i + 2) * seed) % 71) - 35 : change,
       };
@@ -449,42 +477,48 @@
     const d = new Date(at);
     return `${two(d.getMonth() + 1)}.${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
   };
-  // 제목 길이에 맞춘 글자 크기 (한글·한자는 폭이 넓음)
-  function titleSize(name) {
-    const width = (text) => [...text].reduce((t, ch) => t + (ch.charCodeAt(0) > 0x2e7f ? 0.95 : 0.53), 0);
-    const longest = Math.max(...name.split(/\s+/).map(width));
-    const byWord = 265 / longest;
-    const byTotal = Math.sqrt((265 * 150 * 0.72) / (width(name) * 1.14));
-    return Math.max(20, Math.min(50, byWord, byTotal)).toFixed(1);
-  }
-  function drawGrid() {
-    const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
-    const cards = state.sort === 'RECENT'
-      ? [...(live ? liveRecent : SONGS)].sort((a, b) => b.at - a.at)
-        .map((r) => ({ ...r, left: r.album, right: [stamp(r.at)], by: r.artist }))
-      : rows().sort((a, b) => b.plays - a.plays).map((r, i) => ({
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  // GRID와 LIST가 함께 쓰는 내용: left(왼쪽 위), info(오른쪽 위), last(맨 오른쪽)
+  function cardData() {
+    if (state.sort === 'TOP') {
+      return rows().sort((a, b) => b.plays - a.plays).map((r, i) => ({
         ...r,
         left: String(i + 1),
-        right: r.artist ? [`${r.tracks} ${r.tracks === 1 ? 'track' : 'tracks'}`, r.year] : [`${r.count} ${r.count === 1 ? 'album' : 'albums'}`],
-        by: r.artist,
+        info: r.artist ? [plural(r.tracks, 'track'), r.year] : [],
+        last: r.artist ? r.type : plural(r.count, 'album'),
       }));
-    $('.cards').replaceChildren(...cards.map((c) => {
+    }
+    const songs = [...(live ? liveRecent : SONGS)].sort((a, b) => b.at - a.at);
+    if (state.unit === 'TRACKS') return songs.map((r) => ({ ...r, left: r.album, info: [], last: stamp(r.at) }));
+    // 앨범 단위: 앨범마다 가장 최근에 들은 곡 하나가 대표
+    const albums = new Map();
+    songs.forEach((r) => { if (!r.single && !albums.has(r.albumId)) albums.set(r.albumId, r); });
+    return [...albums.values()].map((r) => ({
+      ...r, name: r.album, artist: r.albumArtist || r.artist, left: r.name, info: [], last: stamp(r.at),
+    }));
+  }
+  function drawCards() {
+    const isList = state.view === 'list';
+    const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+    $('.cards').classList.toggle('list', isList);
+    $('.cards').replaceChildren(...cardData().map((c) => {
       const li = make('li', 'card');
       const meta = make('p', 'meta');
-      meta.append(make('b', '', c.left), ...c.right.filter(Boolean).map((t) => make('span', '', t)));
+      // GRID는 칸이 좁아서 앨범 종류(Album/EP)는 LIST에만 표시
+      const last = !isList && c.last === c.type ? '' : c.last;
+      meta.append(make('b', '', c.left), ...c.info.filter(Boolean).map((t) => make('span', '', t)));
+      if (last) meta.append(make('span', 'last', last));
       const title = make('h2', '');
       title.append(make('span', '', c.name));
-      title.style.setProperty('--size', titleSize(c.name));
       const foot = make('div', 'foot');
       const thumb = make('span', 'thumb');
       const full = make('span', 'full');
       thumb.style.backgroundImage = full.style.backgroundImage = c.cover;
-      foot.append(make('p', 'by', c.by ? `By ${c.by}` : ''), thumb);
+      foot.append(make('p', 'by', c.artist ? `By ${c.artist}` : ''), thumb);
       li.append(meta, title, foot, full);
       return li;
     }));
   }
-
   // squarified treemap: 큰 항목부터 왼쪽 위에, 최대한 정사각형에 가깝게
   function treemap(items, x, y, w, h) {
     const out = [];
@@ -665,22 +699,20 @@
       menu.prepend(items.find((item) => item.dataset.value === value));
     });
     const isMap = state.view === 'heatmap';
-    const isGrid = state.view === 'grid';
-    // GRID: [TOP/RECENT] [기간] [앨범/아티스트], RECENT는 최신순이라 기간·대상 없음
-    const slots = isGrid ? (state.sort === 'RECENT' ? ['sort'] : ['sort', 'period', 'target']) : ['period', 'group', 'target'];
+    // GRID·LIST: RECENT는 [앨범/노래], TOP은 [기간] [앨범/아티스트]
+    const slots = isMap ? ['period', 'group', 'target'] : state.sort === 'RECENT' ? ['sort', 'unit'] : ['sort', 'period', 'target'];
     filters.forEach(({ el }) => {
       const slot = slots.indexOf(el.dataset.key);
       el.hidden = slot < 0;
       if (slot >= 0) el.style.setProperty('--x', 50 + slot * 250);
     });
-    $('#view').classList.toggle('placeholder', !isMap && !isGrid);
-    $('#view').classList.toggle('auto', isGrid);
+    $('#view').classList.toggle('auto', !isMap);
     $('.map').hidden = !isMap;
-    $('.cards').hidden = !isGrid;
+    $('.cards').hidden = isMap;
     hideList();
     $('#tooltip').hidden = true;
     if (isMap) drawHeatmap();
-    if (isGrid) drawGrid();
+    else drawCards();
   }
   function go(changes) {
     Object.assign(state, changes);
@@ -696,6 +728,9 @@
       // 접힌 글자를 누르면(터치 등) 펼치기만 함
       if (item.matches(':first-child') && !el.matches(':hover')) return;
       go({ [el.dataset.key]: item.dataset.value });
+      // 내려간 상태에서 필터를 바꾸면 새 목록의 처음부터 보여줌
+      const start = $('.gnb').offsetHeight;
+      if (window.scrollY > start) window.scrollTo({ top: start });
       el.classList.add('closed');
       item.blur();
     }));
@@ -782,6 +817,7 @@
       const item = map.get(album.id) || {
         name: album.name, artist: artist.name, artistId: artist.id, genre: genreOf.get(artist.id) || null,
         cover: `url("${album.images[0]?.url || ''}")`, plays: 0, change: null,
+        type: { single: 'EP', compilation: 'Compilation' }[album.album_type] || 'Album',
         tracks: album.total_tracks, year: album.release_date?.slice(0, 4),
       };
       item.plays += weight;
@@ -809,7 +845,8 @@
     [...recent.items].sort((a, b) => Date.parse(b.played_at) - Date.parse(a.played_at)).forEach(({ track, played_at }) => {
       if (latest.has(track.id)) return;
       latest.set(track.id, {
-        name: track.name, album: track.album.name, artist: track.artists[0].name,
+        name: track.name, album: track.album.name, albumId: track.album.id, single: !isAlbum(track.album),
+        artist: track.artists[0].name, albumArtist: track.album.artists[0].name,
         cover: `url("${track.album.images[0]?.url || ''}")`, at: Date.parse(played_at),
       });
     });
